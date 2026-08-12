@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CSP Builder</title>
+  <link rel="stylesheet" href="../assets/styles/variables.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup" id="popup">
+    <!-- Header -->
+    <header class="popup__header">
+      <div class="popup__header-left">
+        <div class="popup__logo">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <div class="popup__title-group">
+          <h1 class="popup__title">CSP Builder</h1>
+          <span class="popup__domain" id="currentDomain">—</span>
+        </div>
+      </div>
+      <input type="checkbox" class="toggle" id="enableToggle" title="Enable/Disable for this site">
+    </header>
+
+    <!-- Restricted page state (chrome://, about:, file://, etc.) -->
+    <div class="popup__restricted" id="restrictedState" style="display:none">
+      <div class="popup__disabled-icon">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--accent-orange)" stroke-width="1.5">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+        </svg>
+      </div>
+      <p class="popup__disabled-text">CSP Builder cannot run on browser-internal or restricted URLs.</p>
+    </div>
+
+    <!-- Disabled state -->
+    <div class="popup__disabled" id="disabledState">
+      <div class="popup__disabled-icon">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--text-tertiary)" stroke-width="1.5">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+      </div>
+      <p class="popup__disabled-text">Enable CSP Builder for this site to start analyzing.</p>
+    </div>
+
+    <!-- Active state -->
+    <div class="popup__active" id="activeState" style="display:none">
+      <!-- Mode Selector -->
+      <div class="mode-selector" id="modeSelector">
+        <button class="mode-btn mode-btn--active" data-mode="observe" id="modeObserve">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/>
+          </svg>
+          Observe
+        </button>
+        <button class="mode-btn" data-mode="rewrite" id="modeRewrite">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+          </svg>
+          Rewrite
+        </button>
+        <button class="mode-btn" data-mode="build" id="modeBuild">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+          </svg>
+          Build
+        </button>
+      </div>
+
+      <!-- Mode description -->
+      <div class="mode-desc" id="modeDesc">
+        <span class="mode-desc__text" id="modeDescText">Site's own CSP is untouched. Violations stream in real-time.</span>
+      </div>
+
+      <!-- Google CSP Evaluator Link Card -->
+      <div class="eval-mini-card" id="evalMiniCard" title="Click to copy current policy and open official Google CSP Evaluator">
+        <div class="eval-mini-card__header">
+          <div class="eval-mini-card__title-row">
+            <span class="eval-mini-card__logo">🛡️</span>
+            <span class="eval-mini-card__title">Google CSP Evaluator</span>
+          </div>
+          <span class="badge badge--info" style="font-size:10px">Official Web Tool ↗</span>
+        </div>
+        <span class="eval-mini-card__verdict" id="evalMiniVerdict">Copy policy & audit on csp-evaluator.withgoogle.com</span>
+      </div>
+
+      <!-- Rewrite Policy Editor (hidden by default) -->
+      <div class="rewrite-editor" id="rewriteEditor" style="display:none">
+        <div class="rewrite-editor__top">
+          <button class="btn btn--sm" id="importCurrentCSPBtn" title="Load CSP found on this page">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Import Site CSP
+          </button>
+        </div>
+        <textarea class="input rewrite-editor__textarea" id="rewritePolicy" placeholder="default-src 'self'; script-src 'self' https://cdn.example.com; ..."></textarea>
+        <div class="rewrite-editor__controls">
+          <select class="input rewrite-editor__disposition" id="rewriteDisposition" style="width:auto">
+            <option value="enforce">Enforce</option>
+            <option value="report-only">Report-Only</option>
+          </select>
+          <button class="btn btn--primary btn--sm" id="applyRewrite">Apply & Reload</button>
+        </div>
+      </div>
+
+      <!-- Violation count & toolbar -->
+      <div class="stats-bar" id="statsBar">
+        <div class="stats-bar__item">
+          <span class="stats-bar__label">Violations</span>
+          <span class="stats-bar__value" id="violationCount">0</span>
+        </div>
+        <div class="stats-bar__actions">
+          <button class="btn btn--sm" id="clearViolations" title="Clear violations">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 6h18M8 6V4h8v2M5 6v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6"/>
+            </svg>
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <!-- Violations list -->
+      <div class="violations" id="violationsList">
+        <div class="violations__empty" id="violationsEmpty">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--text-tertiary)" stroke-width="1.5">
+            <path d="M9 12l2 2 4-4"/>
+            <circle cx="12" cy="12" r="10"/>
+          </svg>
+          <span>No violations detected yet. Navigate the site to trigger CSP checks.</span>
+        </div>
+        <ul class="violations__list" id="violationsListUl" style="display:none"></ul>
+      </div>
+
+      <!-- Policy preview (Build mode) -->
+      <div class="policy-preview" id="policyPreview" style="display:none">
+        <div class="policy-preview__header">
+          <span class="policy-preview__title">Built Policy</span>
+          <div style="display:flex;gap:4px">
+            <button class="btn btn--sm" id="resetBuildPopup" title="Reset build state">Reset</button>
+            <button class="btn btn--sm btn--primary" id="copyPolicy">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              Copy
+            </button>
+          </div>
+        </div>
+        <pre class="policy-preview__code mono" id="policyCode"></pre>
+      </div>
+
+      <!-- Footer actions -->
+      <div class="popup__footer">
+        <button class="btn btn--sm" id="openDevtools">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+            <line x1="8" y1="21" x2="16" y2="21"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
+          </svg>
+          Open DevTools (F12)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="popup.js" type="module"></script>
+</body>
+</html>

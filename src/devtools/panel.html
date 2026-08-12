@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>CSP Builder — DevTools</title>
+  <link rel="stylesheet" href="../assets/styles/variables.css">
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <div class="panel">
+    <!-- Toolbar -->
+    <header class="panel__toolbar">
+      <div class="panel__toolbar-left">
+        <div class="panel__logo">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <span class="panel__brand">CSP Builder</span>
+        <span class="panel__domain mono" id="panelDomain">—</span>
+
+        <!-- Mode switcher directly in DevTools toolbar -->
+        <div class="toolbar-mode-selector" id="toolbarModeSelector">
+          <button class="toolbar-mode-btn toolbar-mode-btn--active" data-mode="observe" id="dtModeObserve" title="Observe all requests and existing CSP">Observe</button>
+          <button class="toolbar-mode-btn" data-mode="rewrite" id="dtModeRewrite" title="Rewrite site CSP with candidate policy">Rewrite</button>
+          <button class="toolbar-mode-btn" data-mode="build" id="dtModeBuild" title="Auto-build clean CSP from traffic">Build</button>
+        </div>
+      </div>
+
+      <div class="panel__toolbar-right">
+        <button class="btn btn--sm" id="btnScanPage" title="Deep scan DOM & Performance timing for resources">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          Scan Page
+        </button>
+        <span class="panel__counter" id="panelCounter">0 requests</span>
+      </div>
+    </header>
+
+    <!-- Tabs (4 Tabs) -->
+    <nav class="panel__tabs">
+      <button class="panel__tab panel__tab--active" data-tab="violations" id="tabViolations">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+          <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+        Requests & Violations
+      </button>
+      <button class="panel__tab" data-tab="built" id="tabBuilt">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+        </svg>
+        Built Policy
+      </button>
+      <button class="panel__tab" data-tab="editor" id="tabEditor">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
+        </svg>
+        Policy Editor
+      </button>
+      <button class="panel__tab" data-tab="hash" id="tabHash">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/>
+          <line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>
+        </svg>
+        Hash Tool
+      </button>
+    </nav>
+
+    <!-- Tab 1: Requests & Violations -->
+    <div class="panel__content" id="contentViolations">
+      <!-- Violation stats summary bar -->
+      <div class="violation-stats-bar" id="violationStatsBar">
+        <div class="vstat-item">
+          <span class="vstat-label">Total Captured:</span>
+          <span class="vstat-value" id="vstatTotal">0</span>
+        </div>
+        <div class="vstat-item">
+          <span class="vstat-label">Unique Origins:</span>
+          <span class="vstat-value" id="vstatOrigins">0</span>
+        </div>
+        <div class="vstat-chips" id="vstatTopDirectives"></div>
+      </div>
+
+      <div class="violations-toolbar">
+        <div class="violations-toolbar__left">
+          <input type="text" class="input" id="violationFilter" placeholder="Filter by directive, URL or sample..." style="max-width:280px">
+          <div class="filter-type-group" id="filterTypeGroup">
+            <button class="filter-chip filter-chip--active" data-filter="all">All</button>
+            <button class="filter-chip" data-filter="script">Scripts</button>
+            <button class="filter-chip" data-filter="style">Styles</button>
+            <button class="filter-chip" data-filter="img">Images</button>
+            <button class="filter-chip" data-filter="font">Fonts</button>
+            <button class="filter-chip" data-filter="connect">Connect/XHR</button>
+            <button class="filter-chip" data-filter="violation">Violations Only</button>
+          </div>
+        </div>
+        <div class="violations-toolbar__right">
+          <button class="btn btn--sm" id="exportViolations">Export JSON</button>
+          <button class="btn btn--sm" id="clearAllViolations">Clear</button>
+        </div>
+      </div>
+
+      <div class="violations-table-container">
+        <div class="violations-table">
+          <div class="violations-table__header">
+            <span class="violations-table__col violations-table__col--time">Time</span>
+            <span class="violations-table__col violations-table__col--directive">Directive</span>
+            <span class="violations-table__col violations-table__col--blocked">Resource / Origin</span>
+            <span class="violations-table__col violations-table__col--disp">Type</span>
+          </div>
+          <div class="violations-table__body" id="violationsTableBody">
+            <div class="violations-table__empty" id="dtViolationsEmpty">
+              <p>Capturing live network and DOM requests...</p>
+              <p class="text-tertiary">Navigate or interact with the page to watch resources populate in real-time.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Violation detail split panel -->
+        <div class="violation-detail" id="violationDetail" style="display:none">
+          <div class="violation-detail__header">
+            <span class="violation-detail__title">Resource & Violation Detail</span>
+            <button class="btn btn--sm" id="closeDetail">✕</button>
+          </div>
+          <div class="violation-detail__body">
+            <div class="violation-detail__tabs">
+              <button class="violation-detail__tab violation-detail__tab--active" data-view="parsed">Parsed</button>
+              <button class="violation-detail__tab" data-view="raw">Raw JSON</button>
+            </div>
+            <div id="detailParsed" class="violation-detail__content">
+              <table class="detail-table" id="detailTable"></table>
+            </div>
+            <div id="detailRaw" class="violation-detail__content" style="display:none">
+              <pre class="mono" id="detailRawJson"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: Built Policy -->
+    <div class="panel__content" id="contentBuilt" style="display:none">
+      <div class="built">
+        <div class="built__header">
+          <div class="built__score">
+            <div class="score-gauge" id="scoreGauge">
+              <span class="score-gauge__value" id="scoreValue">—</span>
+              <span class="score-gauge__grade" id="scoreGrade">—</span>
+            </div>
+            <div class="built__score-meta">
+              <span class="built__score-title">Policy Security Rating</span>
+              <span class="built__score-sub">Auto-assembled from captured page traffic & DOM</span>
+            </div>
+          </div>
+          <div class="built__actions">
+            <button class="btn btn--sm" id="btnToggleLeanBuilt" title="Toggle Lean Policy mode (omit directives covered by default-src 'self')">
+              ✨ Lean Policy: ON
+            </button>
+            <button class="btn btn--sm" id="evalBuiltPolicyBtn" title="Copy policy and open official Google CSP Evaluator website">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <line x1="10" y1="14" x2="21" y2="3"></line>
+              </svg>
+              Google Evaluator ↗
+            </button>
+            <button class="btn btn--sm" id="transferToEditor">Send to Editor</button>
+            <button class="btn btn--sm" id="resetBuild">Reset Baseline</button>
+            <button class="btn btn--sm btn--primary" id="copyBuiltPolicy">Copy Policy</button>
+          </div>
+        </div>
+        <div class="built__instructions">
+          <span class="badge badge--success" id="builtStatusBadge">Traffic Auto-Assembly Active</span>
+          <span class="text-secondary" id="builtLeanNotice" style="font-size:var(--font-size-xs)">Directives covered by <code>default-src 'self'</code> are omitted for a lean policy. Click ✕ to reject any origin.</span>
+        </div>
+        <div class="built__directives" id="builtDirectives">
+          <p class="text-tertiary" style="padding:20px;text-align:center">Assembling policy from observed site requests...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 3: Policy Editor -->
+    <div class="panel__content" id="contentEditor" style="display:none">
+      <div class="editor">
+        <div class="editor__toolbar">
+          <div class="editor__toolbar-left">
+            <span class="editor__title">Policy Configuration</span>
+            <button class="btn btn--sm" id="importCurrentCSPEditor" title="Import current page's CSP">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              Import Page CSP
+            </button>
+            <button class="btn btn--sm" id="btnMakeEditorLean" title="Prune redundant directives covered by default-src 'self'">
+              ✨ Make Lean
+            </button>
+          </div>
+          <div class="editor__actions">
+            <select class="input" id="editorFormat" style="width:auto;padding:4px 8px">
+              <option value="header">HTTP Header</option>
+              <option value="nginx">Nginx</option>
+              <option value="apache">Apache</option>
+              <option value="caddy">Caddyfile</option>
+              <option value="cloudflare">Cloudflare _headers</option>
+              <option value="nextjs">Next.js (next.config.js)</option>
+              <option value="express">Express.js (Helmet)</option>
+              <option value="meta">HTML Meta Tag</option>
+              <option value="json">JSON</option>
+            </select>
+            <button class="btn btn--sm" id="evalEditorPolicyBtn" title="Copy policy and open official Google CSP Evaluator website">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <line x1="10" y1="14" x2="21" y2="3"></line>
+              </svg>
+              Google Evaluator ↗
+            </button>
+            <button class="btn btn--sm" id="editorCopy">Copy</button>
+            <button class="btn btn--sm btn--primary" id="editorApply">Apply & Reload</button>
+          </div>
+        </div>
+
+        <div class="editor__directives" id="editorDirectives"></div>
+
+        <div class="editor__add">
+          <div class="directive-selector-row">
+            <select class="input directive-select-dropdown" id="newDirectiveSelect" style="max-width:240px"></select>
+            <button class="btn btn--sm btn--primary" id="addDirective">+ Add Directive</button>
+          </div>
+        </div>
+
+        <div class="editor__preview">
+          <div class="editor__preview-header">
+            <span>Live Output Preview</span>
+          </div>
+          <pre class="editor__preview-code mono" id="editorPreview"></pre>
+        </div>
+        <div class="editor__warnings" id="editorWarnings"></div>
+      </div>
+    </div>
+
+    <!-- Tab 5: Hash Calculator Tool -->
+    <div class="panel__content" id="contentHash" style="display:none">
+      <div class="hash-tool">
+        <div class="hash-tool__header">
+          <span class="hash-tool__title">Inline Script / Style Hash Generator</span>
+          <span class="text-tertiary" style="font-size:var(--font-size-xs)">Calculate cryptographic hashes to allow specific inline blocks without <code>'unsafe-inline'</code>.</span>
+        </div>
+        <div class="hash-tool__body">
+          <label class="hash-tool__label">Paste inline snippet content (exact whitespace matters):</label>
+          <textarea class="input hash-tool__textarea mono" id="hashInput" placeholder="console.log('Hello, CSP!');"></textarea>
+          
+          <div class="hash-tool__outputs">
+            <div class="hash-row">
+              <span class="hash-row__label">SHA-256 (CSP):</span>
+              <input type="text" class="input hash-row__input mono" id="hashSha256" readonly placeholder="'sha256-...'">
+              <button class="btn btn--sm copy-hash-btn" data-target="hashSha256">Copy</button>
+            </div>
+            <div class="hash-row">
+              <span class="hash-row__label">SHA-384 (CSP):</span>
+              <input type="text" class="input hash-row__input mono" id="hashSha384" readonly placeholder="'sha384-...'">
+              <button class="btn btn--sm copy-hash-btn" data-target="hashSha384">Copy</button>
+            </div>
+            <div class="hash-row">
+              <span class="hash-row__label">SHA-512 (CSP):</span>
+              <input type="text" class="input hash-row__input mono" id="hashSha512" readonly placeholder="'sha512-...'">
+              <button class="btn btn--sm copy-hash-btn" data-target="hashSha512">Copy</button>
+            </div>
+            <div class="hash-row">
+              <span class="hash-row__label">SRI Integrity:</span>
+              <input type="text" class="input hash-row__input mono" id="hashSri" readonly placeholder="sha384-...">
+              <button class="btn btn--sm copy-hash-btn" data-target="hashSri">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="panel.js" type="module"></script>
+</body>
+</html>

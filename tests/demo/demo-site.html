@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CSP Builder — Interactive Playground & Google Evaluator Harness</title>
+  <!-- Sample CSP meta tag for testing import -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';">
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card-bg: #161b22;
+      --border: #30363d;
+      --text: #c9d1d9;
+      --heading: #f0f6fc;
+      --accent: #58a6ff;
+      --accent-green: #3fb950;
+      --accent-orange: #d29922;
+      --accent-red: #f85149;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 32px;
+      line-height: 1.6;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    header { margin-bottom: 28px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+    h1 { color: var(--heading); font-size: 24px; margin-bottom: 6px; }
+    p.sub { color: #8b949e; font-size: 13px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 28px; }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card h2 { font-size: 14px; color: var(--heading); font-weight: 600; }
+    .card p { font-size: 12px; color: #8b949e; flex: 1; }
+    button {
+      padding: 7px 12px;
+      background: #21262d;
+      color: var(--heading);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    button:hover { background: #30363d; border-color: #8b949e; }
+    button.primary { background: #238636; border-color: #2ea043; }
+    button.primary:hover { background: #2ea043; }
+    .log-section {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .log-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .log-box {
+      background: #090d13;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      height: 180px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: var(--accent-green);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🛡️ CSP Builder & Google Evaluator — Interactive Playground</h1>
+      <p class="sub">Trigger distinct CSP events to test <strong>Observe</strong>, <strong>Rewrite</strong>, <strong>Build</strong>, and <strong>Google CSP Evaluator</strong> in real-time.</p>
+    </header>
+
+    <div class="grid">
+      <!-- Trigger 1: External Script -->
+      <div class="card">
+        <h2>1. External CDN Script</h2>
+        <p>Loads script from <code>cdnjs.cloudflare.com</code> (triggers <code>script-src-elem</code> & JSONP bypass check).</p>
+        <button id="btnExtScript">Load Lodash from cdnjs</button>
+      </div>
+
+      <!-- Trigger 2: Google reCAPTCHA -->
+      <div class="card">
+        <h2>2. Google reCAPTCHA</h2>
+        <p>Loads <code>https://www.google.com/recaptcha/api.js</code> (matches crcp.org.br live discovery).</p>
+        <button id="btnRecaptcha">Load Google reCAPTCHA</button>
+      </div>
+
+      <!-- Trigger 3: eval() Execution -->
+      <div class="card">
+        <h2>3. eval() Execution</h2>
+        <p>Executes dynamic code with <code>eval()</code> (triggers <code>script-src</code> / <code>unsafe-eval</code>).</p>
+        <button id="btnEval">Run eval()</button>
+      </div>
+
+      <!-- Trigger 4: Fetch API -->
+      <div class="card">
+        <h2>4. Fetch API Request</h2>
+        <p>Sends fetch request to <code>api.github.com</code> (triggers <code>connect-src</code>).</p>
+        <button id="btnFetch">Trigger Fetch Request</button>
+      </div>
+
+      <!-- Trigger 5: External Font -->
+      <div class="card">
+        <h2>5. Google Font & Stylesheet</h2>
+        <p>Loads Inter font from <code>fonts.googleapis.com</code> & <code>fonts.gstatic.com</code>.</p>
+        <button id="btnFont">Load Google Fonts</button>
+      </div>
+
+      <!-- Trigger 6: External Image -->
+      <div class="card">
+        <h2>6. External Image</h2>
+        <p>Loads an image from <code>images.unsplash.com</code> (triggers <code>img-src</code>).</p>
+        <button id="btnImage">Inject External Image</button>
+      </div>
+
+      <!-- Trigger 7: Web Worker -->
+      <div class="card">
+        <h2>7. Blob Web Worker</h2>
+        <p>Spawns a Worker from a <code>blob:</code> URL (triggers <code>worker-src</code> / <code>child-src</code>).</p>
+        <button id="btnWorker">Spawn Worker</button>
+      </div>
+
+      <!-- Trigger 8: iframe Embed -->
+      <div class="card">
+        <h2>8. iframe Embed</h2>
+        <p>Embeds a frame from <code>example.com</code> (triggers <code>frame-src</code>).</p>
+        <button id="btnFrame">Embed iframe</button>
+      </div>
+
+      <!-- Trigger 9: Inline Style Injection -->
+      <div class="card">
+        <h2>9. Inline Style Injection</h2>
+        <p>Injects an inline <code>style="..."</code> attribute (triggers <code>style-src-attr</code>).</p>
+        <button id="btnInlineStyle">Inject Inline Style</button>
+      </div>
+    </div>
+
+    <div class="log-section">
+      <div class="log-header">
+        <h2 style="font-size:14px;color:var(--heading)">Client Event Log</h2>
+        <button id="btnClearLog">Clear Log</button>
+      </div>
+      <div class="log-box" id="logBox">
+        [Ready] Open DevTools (F12) -> CSP Builder tab and trigger any event above.<br>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const logBox = document.getElementById('logBox');
+    function log(msg, color) {
+      const line = document.createElement('div');
+      if (color) line.style.color = color;
+      const time = new Date().toLocaleTimeString();
+      line.textContent = `[${time}] ${msg}`;
+      logBox.appendChild(line);
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    document.getElementById('btnClearLog').onclick = () => {
+      logBox.innerHTML = '';
+      log('Log cleared.');
+    };
+
+    // 1. External Script
+    document.getElementById('btnExtScript').onclick = () => {
+      log('Attempting to load script from cdnjs.cloudflare.com...');
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/lodash.js/4.17.21/lodash.min.js';
+      s.onload = () => log('✅ CDN script loaded successfully', '#3fb950');
+      s.onerror = (e) => log('⚠️ Script load failed (CSP or network)', '#f85149');
+      document.body.appendChild(s);
+    };
+
+    // 2. Google reCAPTCHA
+    document.getElementById('btnRecaptcha').onclick = () => {
+      log('Loading Google reCAPTCHA script (https://www.google.com/recaptcha/api.js)...');
+      const s = document.createElement('script');
+      s.src = 'https://www.google.com/recaptcha/api.js?render=explicit';
+      s.onload = () => log('✅ Google reCAPTCHA script loaded', '#3fb950');
+      s.onerror = () => log('⚠️ Google reCAPTCHA script blocked', '#f85149');
+      document.body.appendChild(s);
+    };
+
+    // 3. eval()
+    document.getElementById('btnEval').onclick = () => {
+      log('Attempting eval("window.__testEval = 42;")...');
+      try {
+        eval('window.__testEval = 42;');
+        log('✅ eval() executed successfully', '#3fb950');
+      } catch (err) {
+        log('⚠️ eval() blocked: ' + err.message, '#f85149');
+      }
+    };
+
+    // 4. Fetch
+    document.getElementById('btnFetch').onclick = async () => {
+      log('Attempting fetch("https://api.github.com/zen")...');
+      try {
+        const res = await fetch('https://api.github.com/zen');
+        const text = await res.text();
+        log('✅ Fetch succeeded: ' + text.substring(0, 30), '#3fb950');
+      } catch (err) {
+        log('⚠️ Fetch blocked or failed: ' + err.message, '#f85149');
+      }
+    };
+
+    // 5. Fonts
+    document.getElementById('btnFont').onclick = () => {
+      log('Attempting to load Google Fonts stylesheet...');
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap';
+      document.head.appendChild(link);
+      log('✅ Google Fonts link appended to head', '#3fb950');
+    };
+
+    // 6. Image
+    document.getElementById('btnImage').onclick = () => {
+      log('Attempting to load image from images.unsplash.com...');
+      const img = new Image();
+      img.src = 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?w=100';
+      img.onload = () => log('✅ Image loaded successfully', '#3fb950');
+      img.onerror = () => log('⚠️ Image blocked/failed', '#f85149');
+    };
+
+    // 7. Worker
+    document.getElementById('btnWorker').onclick = () => {
+      log('Attempting to spawn blob: Worker...');
+      try {
+        const blob = new Blob(['postMessage("worker alive");'], { type: 'application/javascript' });
+        const worker = new Worker(URL.createObjectURL(blob));
+        worker.onmessage = (e) => log('✅ Worker response: ' + e.data, '#3fb950');
+        worker.onerror = (err) => log('⚠️ Worker blocked/failed: ' + err.message, '#f85149');
+      } catch (err) {
+        log('⚠️ Worker spawn failed: ' + err.message, '#f85149');
+      }
+    };
+
+    // 8. iframe
+    document.getElementById('btnFrame').onclick = () => {
+      log('Attempting to create iframe for https://example.com...');
+      const f = document.createElement('iframe');
+      f.src = 'https://example.com';
+      f.style.display = 'none';
+      document.body.appendChild(f);
+      log('iframe element appended to DOM');
+    };
+
+    // 9. Inline style
+    document.getElementById('btnInlineStyle').onclick = () => {
+      log('Injecting inline style element...');
+      const div = document.createElement('div');
+      div.setAttribute('style', 'background-color: #3fb950; color: #fff; padding: 4px;');
+      div.textContent = 'Inline Styled Element';
+      document.body.appendChild(div);
+      setTimeout(() => div.remove(), 2500);
+      log('✅ Inline style attribute applied', '#3fb950');
+    };
+  </script>
+</body>
+</html>
